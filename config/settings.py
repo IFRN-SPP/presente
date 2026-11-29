@@ -283,20 +283,48 @@ DJANGO_TABLES2_TABLE_ATTRS = {
 # só ativa se SENTRY_DSN estiver definido (ex: não em dev local)
 SENTRY_DSN = os.getenv("SENTRY_DSN")
 if SENTRY_DSN:
+    import logging
+
     import sentry_sdk
     from sentry_sdk.integrations.django import DjangoIntegration
+    from sentry_sdk.integrations.logging import LoggingIntegration
+
+    # termos de cabeçalhos/cookies/query params que identificam o usuário
+    _SENTRY_PII_TERMS = ["forwarded", "-ip", "remote-", "via", "-user"]
 
     sentry_sdk.init(
         dsn=SENTRY_DSN,
         environment=BUILD_ENV,
         release=GIT_SHA or APP_VERSION,
-        integrations=[DjangoIntegration()],
+        integrations=[
+            DjangoIntegration(),
+            # logs ERROR+ viram issues (ex: gunicorn.error), INFO+ vão como logs
+            LoggingIntegration(
+                breadcrumb_level=logging.INFO,
+                level=logging.INFO,
+                event_level=logging.ERROR,
+            ),
+        ],
         # 100% local para depuração, 10% nos demais ambientes; sobrescreva via env
         traces_sample_rate=float(
             os.getenv(
                 "SENTRY_TRACES_SAMPLE_RATE", "1.0" if BUILD_ENV == "local" else "0.1"
             )
         ),
-        enable_logs=True,
-        send_default_pii=False,
+        # não coleta dados pessoais (equivalente ao antigo send_default_pii=False)
+        data_collection={
+            "user_info": False,
+            "http_bodies": [],
+            "graphql": {"document": False, "variables": False},
+            "gen_ai": {"inputs": False, "outputs": False},
+            "mcp": {"inputs": False, "outputs": False},
+            "database_query_data": False,
+            "queues": False,
+            "stack_frame_variables": {"mode": "denylist"},
+            "http_headers": {
+                "request": {"mode": "denylist", "terms": _SENTRY_PII_TERMS},
+            },
+            "cookies": {"mode": "denylist", "terms": _SENTRY_PII_TERMS},
+            "url_query_params": {"mode": "denylist", "terms": _SENTRY_PII_TERMS},
+        },
     )
