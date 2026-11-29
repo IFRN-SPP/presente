@@ -1,6 +1,6 @@
 [project]
 name = "presente"
-version = "1.0.0"
+version = "1.1.0"
 description = "Sistema open source para gerenciamento de presença em atividades extra-classe do IFRN."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -9,6 +9,7 @@ dependencies = [
     "django==5.2.7",
     "django-allauth==65.11.2",
     "django-allauth-suap==0.1.3",
+    "django-auditlog==3.4.1",
     "django-crispy-forms==2.4",
     "django-filter==25.2",
     "django-htmx==1.26.0",
@@ -20,6 +21,7 @@ dependencies = [
     "python-dotenv==1.1.1",
     "qrcode==8.2",
     "requests==2.32.5",
+    "sentry-sdk==3.0.1",
     "weasyprint==67.0",
 ]
 
