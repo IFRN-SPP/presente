@@ -56,6 +56,7 @@ THIRD_PARTY_APPS = [
     "django_tables2",
     "django_filters",
     "taggit",
+    "auditlog",
 ]
 
 LOCAL_APPS = [
@@ -72,6 +73,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "auditlog.middleware.AuditlogMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "allauth.account.middleware.AccountMiddleware",
@@ -153,6 +155,20 @@ AUTHENTICATION_BACKENDS = [
     # `allauth` specific authentication methods, such as login by email
     "allauth.account.auth_backends.AuthenticationBackend",
 ]
+
+AUDITLOG_INCLUDE_ALL_MODELS = True
+AUDITLOG_EXCLUDE_TRACKING_MODELS = (
+    "admin",
+    "auth",
+    "contenttypes",
+    "sessions",
+    "account",
+    "socialaccount",
+    "auditlog",
+    "auth.Group_permissions",
+    "socialaccount.SocialApp_sites",
+)
+AUDITLOG_EXCLUDE_TRACKING_FIELDS = ("password", "last_login")
 
 # Internationalization
 
@@ -263,3 +279,24 @@ DJANGO_TABLES2_TEMPLATE = "django_tables2/bootstrap5.html"
 DJANGO_TABLES2_TABLE_ATTRS = {
     "class": "table table-striped",
 }
+
+# só ativa se SENTRY_DSN estiver definido (ex: não em dev local)
+SENTRY_DSN = os.getenv("SENTRY_DSN")
+if SENTRY_DSN:
+    import sentry_sdk
+    from sentry_sdk.integrations.django import DjangoIntegration
+
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        environment=BUILD_ENV,
+        release=GIT_SHA or APP_VERSION,
+        integrations=[DjangoIntegration()],
+        # 100% local para depuração, 10% nos demais ambientes; sobrescreva via env
+        traces_sample_rate=float(
+            os.getenv(
+                "SENTRY_TRACES_SAMPLE_RATE", "1.0" if BUILD_ENV == "local" else "0.1"
+            )
+        ),
+        enable_logs=True,
+        send_default_pii=False,
+    )
